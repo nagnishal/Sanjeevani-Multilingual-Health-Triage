@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Project Sanjeevani — Multilingual Health Triage | Build with Gemma 4</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="light-mode">
+    <div class="app-container">
+        <!-- Light-Mode Top Bar Header -->
+        <header class="header">
+            <div class="brand">
+                <div class="brand-icon">
+                    <span class="asterisk">*</span>
+                </div>
+                <div>
+                    <h1 id="brand-title">Project Sanjeevani</h1>
+                    <p class="subtitle">Build with Gemma 4 Hackathon — Voice-First Multilingual Primary Health Triage</p>
+                </div>
+            </div>
+            <div class="badge-container">
+                <span class="badge badge-dark">GEMMA 4 TRIAGE ENGINE</span>
+                <span class="badge badge-light">ESI LEVELS 1-5</span>
+                <span class="badge badge-status" id="system-status"><span class="dot"></span> ONLINE</span>
+            </div>
+        </header>
+
+        <!-- Red Emergency Dispatch Alert Banner (Flashes on ESI 1 / ESI 2) -->
+        <div id="emergency-banner" class="emergency-banner hidden">
+            <div class="banner-content">
+                <span class="alert-icon">🚨</span>
+                <div>
+                    <h3 id="emergency-title">EMERGENCY DISPATCH ACTIVATED (ESI LEVEL 1)</h3>
+                    <p id="emergency-desc">108 National Emergency Ambulance hotline notified. Immediate transport to nearest trauma center required.</p>
+                </div>
+            </div>
+            <a href="tel:108" class="btn btn-emergency-call">Call 108 Hotline</a>
+        </div>
+
+        <!-- Main Triage Workspace (Streamlined 2-Column Split: 5.2fr Left : 4.8fr Right) -->
+        <main class="workspace">
+            <!-- Left Panel: Patient Consultation & ESI Reference Cards -->
+            <section class="panel center-panel">
+                <!-- Patient Consultation Hero Card -->
+                <div class="card hero-card">
+                    <div class="card-header">
+                        <h2 id="card-voice-title"><span class="icon">🎙️</span> Patient Consultation</h2>
+                        <span class="tag tag-live">VOICE INTAKE</span>
+                    </div>
+
+                    <!-- Centered Circular Dark Mic Button -->
+                    <div class="mic-container">
+                        <button id="mic-btn" class="mic-btn clinical-mic" title="Click to speak (Web Speech ASR in Hindi/Telugu)" aria-label="Microphone Input Button">
+                            <div class="mic-pulse"></div>
+                            <svg class="mic-icon" viewBox="0 0 24 24" width="36" height="36" fill="currentColor">
+                                <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/>
+                                <path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/>
+                            </svg>
+                        </button>
+                        <div class="waveform-indicator">
+                            <span></span><span></span><span></span><span></span><span></span>
+                        </div>
+                        <p id="mic-label" class="mic-label">Tap Mic to Speak or select an ESI Reference Card below</p>
+                    </div>
+
+                    <!-- Bottom Text Input Bar -->
+                    <div class="input-group">
+                        <input type="text" id="symptom-input" class="symptom-input" placeholder="Describe symptoms in Hindi or Telugu... (e.g. छाती में तेज़ दर्द)" aria-label="Symptom Input" />
+                        <button id="process-btn" class="btn btn-primary">Process Triage</button>
+                    </div>
+                </div>
+
+                <!-- ESI Reference Cards Stack (#esi-preset-1 to #esi-preset-5) -->
+                <div class="card presets-card">
+                    <div class="card-header">
+                        <h3>ESI Reference Cards (Clinical Severity Benchmarks)</h3>
+                    </div>
+                    <div id="presets-track2" class="preset-buttons">
+                        <!-- ESI 1: Resuscitation (Red Accent) -->
+                        <button id="esi-preset-1" class="preset-btn esi-card-1" data-lang="hi" data-text="छाती में तेज़ दर्द और सांस लेने में तकलीफ हो रही है">
+                            <div class="preset-top">
+                                <span class="preset-icon">🚨</span>
+                                <span class="preset-title">ESI Level 1 — Resuscitation Emergency</span>
+                            </div>
+                            <span class="preset-query">"छाती में तेज़ दर्द और सांस लेने में तकलीफ..."</span>
+                        </button>
+
+                        <!-- ESI 2: Emergent (Orange Accent) -->
+                        <button id="esi-preset-2" class="preset-btn esi-card-2" data-lang="te" data-text="హఠాత్తుగా ఒక వైపు పక్షవాతం, మాట్లాడలేకపోవడం">
+                            <div class="preset-top">
+                                <span class="preset-icon">⚠️</span>
+                                <span class="preset-title">ESI Level 2 — Emergent Stroke Indicator</span>
+                            </div>
+                            <span class="preset-query">"హఠాత్తుగా ఒక వైపు పక్షవాతం..."</span>
+                        </button>
+
+                        <!-- ESI 3: Urgent (Yellow/Amber Accent) -->
+                        <button id="esi-preset-3" class="preset-btn esi-card-3" data-lang="hi" data-text="तीन दिन से 102 बुख़ार और उल्टी हो रही है">
+                            <div class="preset-top">
+                                <span class="preset-icon">🏥</span>
+                                <span class="preset-title">ESI Level 3 — Urgent PHC Referral</span>
+                            </div>
+                            <span class="preset-query">"तीन दिन से 102 बुख़ार और उल्टी..."</span>
+                        </button>
+
+                        <!-- ESI 4: Semi-Urgent (Blue Accent) -->
+                        <button id="esi-preset-4" class="preset-btn esi-card-4" data-lang="te" data-text="కాలు బెణికింది, నడవడానికి కాస్త నొప్పుగా ఉంది">
+                            <div class="preset-top">
+                                <span class="preset-icon">ℹ️</span>
+                                <span class="preset-title">ESI Level 4 — Semi-Urgent Clinic</span>
+                            </div>
+                            <span class="preset-query">"కాలు బెణికింది, నడవడానికి నొప్పుగా..."</span>
+                        </button>
+
+                        <!-- ESI 5: Non-Urgent (Green Accent) -->
+                        <button id="esi-preset-5" class="preset-btn esi-card-5" data-lang="hi" data-text="सर्दी और हल्की खांसी है, क्या करूं?">
+                            <div class="preset-top">
+                                <span class="preset-icon">✅</span>
+                                <span class="preset-title">ESI Level 5 — Non-Urgent Home Care</span>
+                            </div>
+                            <span class="preset-query">"सर्दी और हल्की खांसी है, क्या करूं?"</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Panel: Architectural Pipeline Inspector -->
+            <section class="panel right-panel">
+                <div class="card pipeline-card">
+                    <div class="card-header">
+                        <h2><span class="icon">⚡</span> Architectural Pipeline Inspector</h2>
+                        <span class="tag tag-latency">LATENCY: 240MS</span>
+                    </div>
+
+                    <!-- Step 1: ASR Input Card -->
+                    <div class="pipe-step" id="trace-step-1">
+                        <div class="step-header">
+                            <span class="step-num">1</span>
+                            <h3>[ASR Layer] — Regional Speech to Text</h3>
+                            <span class="step-status" id="asr-status">Idle</span>
+                        </div>
+                        <div class="step-content">
+                            <div class="code-box" id="asr-output">Waiting for voice or symptom input...</div>
+                        </div>
+                    </div>
+
+                    <!-- Step 2: Gemma 4 Triage Engine Card -->
+                    <div class="pipe-step" id="trace-step-2">
+                        <div class="step-header">
+                            <span class="step-num">2</span>
+                            <h3 id="step-gemma-title">[Gemma 4 Triage Engine] — ESI & Override</h3>
+                            <span class="step-status" id="gemma-status">Idle</span>
+                        </div>
+                        <div class="step-content">
+                            <div class="code-box json-box" id="gemma-output">// Executable ESI Triage output format will appear here</div>
+                        </div>
+                    </div>
+
+                    <!-- Step 3: Native Function Execution Card -->
+                    <div class="pipe-step" id="trace-step-3">
+                        <div class="step-header">
+                            <span class="step-num">3</span>
+                            <h3 id="step-tool-title">[Native Function Call] — Emergency / PHC</h3>
+                            <span class="step-status" id="tool-status">Idle</span>
+                        </div>
+                        <div class="step-content">
+                            <div class="code-box json-box" id="tool-output">// Emergency escalation or PHC tool result will appear here</div>
+                        </div>
+                    </div>
+
+                    <!-- Step 4: TTS Layer Card -->
+                    <div class="pipe-step" id="trace-step-4">
+                        <div class="step-header">
+                            <span class="step-num">4</span>
+                            <h3>[TTS Layer] — Spoken Audio Response</h3>
+                            <span class="step-status" id="tts-status">Idle</span>
+                        </div>
+                        <div class="step-content">
+                            <div class="spoken-box" id="tts-text">Spoken output response string...</div>
+                            <div class="audio-player-container">
+                                <audio id="tts-player" controls autoplay></audio>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </section>
+        </main>
+
+        <!-- Bottom Status Ledger (3 Light Cards Grid) -->
+        <section class="card account-card full-width-ledger">
+            <div class="card-header">
+                <h2 id="ledger-title"><span class="icon">🏥</span> Clinical Triage Status & PHC Ledger</h2>
+                <span class="tag" id="ledger-tag">LIVE HEALTH API</span>
+            </div>
+
+            <div id="health-info" class="account-grid stitch-light-ledger">
+                <!-- Card 1: Assigned ESI Level & Care Urgency -->
+                <div class="acc-item ledger-card-1">
+                    <div class="acc-subgroup">
+                        <span class="acc-label">Assigned ESI Level</span>
+                        <span class="acc-val highlight" id="ledger-esi-level">ESI_3 (Urgent)</span>
+                    </div>
+                    <div class="acc-subgroup" style="margin-top: 8px;">
+                        <span class="acc-label">Care Urgency Timeframe</span>
+                        <span class="acc-val" id="ledger-urgency">IMMEDIATE_PHC</span>
+                    </div>
+                </div>
+
+                <!-- Card 2: Assigned Healthcare Facility (PHC/CHC) -->
+                <div class="acc-item ledger-card-2">
+                    <div class="facility-icon-box">🏥</div>
+                    <div class="facility-details">
+                        <span class="acc-label">Assigned Healthcare Facility (PHC/CHC)</span>
+                        <span class="acc-val success" id="ledger-facility">Primary Health Center, Atmakur (Warangal, Telangana)</span>
+                    </div>
+                </div>
+
+                <!-- Card 3: Mandatory Medical Safety Disclaimer (#disclaimer-card) -->
+                <div id="disclaimer-card" class="acc-item ledger-card-3 disclaimer-card">
+                    <div class="disclaimer-top">
+                        <span class="disclaimer-icon">⚠️</span>
+                        <span class="acc-label">Mandatory Medical Safety Disclaimer</span>
+                    </div>
+                    <span class="acc-val danger-text" id="health-disclaimer">यह केवल प्रारंभिक जांच है, डॉक्टरी सलाह नहीं।</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>Project Sanjeevani — Build with Gemma 4 Hackathon | Light-Mode Clinical Triage Dashboard</p>
+        </footer>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
