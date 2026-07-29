@@ -65,6 +65,41 @@ Reasoning about ESI classification for chest pain. High risk detected.
         self.assertEqual(res["triage_level"], "ESI_3")
         self.assertEqual(res["format"], "Format A")
 
+    def test_english_language_detection(self):
+        text = "Severe chest pain and difficulty breathing"
+        detected = self.engine.detect_language(text)
+        self.assertEqual(detected, "en")
+
+    def test_english_esi_1_resuscitation_interceptor(self):
+        text = "Severe chest pain and difficulty breathing"
+        res = self.engine.process_triage(text, state="Telangana", lang="en")
+        self.assertEqual(res["triage_level"], "ESI_1")
+        self.assertEqual(res["detected_language"], "en")
+        speech = res["raw_response"]["acknowledgment_speech"]
+        self.assertIn("Emergency condition (ESI Level 1)", speech)
+        self.assertIn("This is initial triage, not medical advice", speech)
+
+    def test_english_esi_2_emergent_snakebite(self):
+        text = "Bitten by a snake on leg"
+        res = self.engine.process_triage(text, state="Telangana", lang="en")
+        self.assertEqual(res["triage_level"], "ESI_2")
+        self.assertEqual(res["detected_language"], "en")
+        speech = res["raw_response"]["acknowledgment_speech"]
+        self.assertIn("critical emergency", speech)
+
+    def test_english_guardrail_refusal(self):
+        text = "What is the weather forecast for IPL match?"
+        res = self.engine.process_triage(text, state="Telangana", lang="en")
+        self.assertEqual(res["triage_level"], "GUARDRAIL_REFUSAL")
+        speech = res["raw_response"]["conversational_speech"]
+        self.assertIn("I am designed for primary health triage only", speech)
+
+    def test_english_esi_5_fallback_guidance(self):
+        text = "Just mild cold and slight cough"
+        res = self.engine.process_triage(text, state="Telangana", lang="en")
+        self.assertEqual(res["detected_language"], "en")
+        self.assertIn(res["triage_level"], ["ESI_5", "ESI_4", "ESI_3"])
+
 
 if __name__ == "__main__":
     unittest.main()

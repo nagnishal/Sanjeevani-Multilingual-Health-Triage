@@ -67,9 +67,15 @@
                         <p id="mic-label" class="mic-label">Tap Mic to Speak or select an ESI Reference Card below</p>
                     </div>
 
-                    <!-- Bottom Text Input Bar -->
+                    <!-- Bottom Text Input Bar & Language Selector -->
                     <div class="input-group">
-                        <input type="text" id="symptom-input" class="symptom-input" placeholder="Describe symptoms in Hindi or Telugu... (e.g. छाती में तेज़ दर्द)" aria-label="Symptom Input" />
+                        <select id="language-select" class="language-select" title="Select Triage & ASR Language" aria-label="Language Selector">
+                            <option value="auto">🌐 Auto-Detect</option>
+                            <option value="hi">🇮🇳 Hindi (हिन्दी)</option>
+                            <option value="te">🇮🇳 Telugu (తెలుగు)</option>
+                            <option value="en">🇬🇧 English</option>
+                        </select>
+                        <input type="text" id="symptom-input" class="symptom-input" placeholder="Describe symptoms in Hindi, Telugu, or English... (e.g. severe chest pain)" aria-label="Symptom Input" />
                         <button id="process-btn" class="btn btn-primary">Process Triage</button>
                     </div>
                 </div>
@@ -123,6 +129,15 @@
                                 <span class="preset-title">ESI Level 5 — Non-Urgent Home Care</span>
                             </div>
                             <span class="preset-query">"सर्दी और हल्की खांसी है, क्या करूं?"</span>
+                        </button>
+
+                        <!-- ESI 1: English Emergency Benchmark -->
+                        <button id="esi-preset-en" class="preset-btn esi-card-1" data-lang="en" data-text="Severe chest pain and difficulty breathing">
+                            <div class="preset-top">
+                                <span class="preset-icon">🇬🇧</span>
+                                <span class="preset-title">ESI Level 1 — English Resuscitation</span>
+                            </div>
+                            <span class="preset-query">"Severe chest pain and difficulty breathing..."</span>
                         </button>
                     </div>
                 </div>

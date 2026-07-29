@@ -373,6 +373,27 @@ html, body {
     width: 100%;
 }
 
+.language-select {
+    background: #F8FAFC;
+    border: 1px solid var(--border-light);
+    border-radius: 10px;
+    padding: 12px 14px;
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: clamp(0.8rem, 1.6vw, 0.88rem);
+    font-weight: 600;
+    outline: none;
+    cursor: pointer;
+    min-height: var(--touch-target-min);
+    transition: border-color 0.15s, background-color 0.15s;
+    flex-shrink: 0;
+}
+
+.language-select:focus, .language-select:hover {
+    border-color: #0F172A;
+    background: #FFFFFF;
+}
+
 .input-group input {
     flex: 1;
     background: #F8FAFC;

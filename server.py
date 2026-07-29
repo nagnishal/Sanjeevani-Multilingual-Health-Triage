@@ -19,7 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from typing import Optional, Dict, Any
 import logging
 
-from sanjeevani_engine import SanjeevaniEngine, pre_route_triage_interceptor, extract_clean_triage_json, HINDI_DISCLAIMER, TELUGU_DISCLAIMER
+from sanjeevani_engine import SanjeevaniEngine, pre_route_triage_interceptor, extract_clean_triage_json, HINDI_DISCLAIMER, TELUGU_DISCLAIMER, ENGLISH_DISCLAIMER
 from health_service import trigger_emergency_escalation, find_nearby_phc
 from speech_service import text_to_speech_base64
 
@@ -29,7 +29,7 @@ logging.basicConfig(level=logging.INFO)
 app = FastAPI(
     title="Project Sanjeevani — Track 2 Multilingual Health Triage API",
     description="Build with Gemma 4 Hackathon — Multilingual Primary Healthcare Triage & PHC Routing",
-    version="2.1.0"
+    version="2.2.0"
 )
 
 # Shared engine instance (avoids re-instantiating client on each request)
@@ -43,7 +43,7 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 # STEP 1: Expanded deterministic safety router (ESI 1 / ESI 2 hard intercepts)
 # Implements the explicit clinical safety boundary requested by user.
 # ──────────────────────────────────────────────────────────────────────────────
-def determine_triage_override(text_input: str, state: str = "Telangana", district: str = "Warangal") -> Optional[Dict[str, Any]]:
+def determine_triage_override(text_input: str, state: str = "Telangana", district: str = "Warangal", lang: str = "hi") -> Optional[Dict[str, Any]]:
     """
     Deterministic pre-filter for absolute life-threatening emergencies.
     Runs BEFORE the Gemma 4 model call to guarantee correct routing for
@@ -51,6 +51,7 @@ def determine_triage_override(text_input: str, state: str = "Telangana", distric
     Returns a fully structured API response dict, or None to pass through.
     """
     text_clean = text_input.lower()
+    disclaimer = TELUGU_DISCLAIMER if lang == "te" else (ENGLISH_DISCLAIMER if lang == "en" else HINDI_DISCLAIMER)
 
     # ── LEVEL 1: Life-Threatening Resuscitation ──────────────────────────────
     RESUSCITATION_KEYWORDS = [
@@ -62,6 +63,8 @@ def determine_triage_override(text_input: str, state: str = "Telangana", distric
         "दिल का दौरा", "heart attack",
         # Telugu phonetic equivalents
         "gunde noppi", "udiripovadam", "usiripoyindi",
+        # English
+        "difficulty breathing", "cannot breathe", "severe chest pain"
     ]
     if any(k in text_clean or k in text_input for k in RESUSCITATION_KEYWORDS):
         tool_result = trigger_emergency_escalation(
@@ -69,13 +72,18 @@ def determine_triage_override(text_input: str, state: str = "Telangana", distric
             acuity_level="ESI_1",
             recommended_action="Call 108 Emergency Ambulance immediately and transfer to trauma facility."
         )
+        if lang == "te":
+            speech = f"ఇది ప్రమాదకరమైన పరిస్థితి (ESI Level 1). వెంటనే అత్యవసర వైద్య కేంద్రానికి వెళ్ళండి లేదా 108 కి ఫోన్ చేయండి. {disclaimer}"
+        elif lang == "en":
+            speech = f"Emergency condition (ESI Level 1)! Please call 108 ambulance immediately and proceed to nearest hospital emergency room. {disclaimer}"
+        else:
+            speech = f"आपातकालीन स्थिति (ESI Level 1)! कृपया तुरंत 108 एम्बुलेंस बुलाएं और निकटतम अस्पताल के इमरजेंसी विभाग जाएं। {disclaimer}"
+
         return {
             "triage_level": "ESI_1",
             "care_urgency": "IMMEDIATE_RESUSCITATION",
-            "conversational_speech": (
-                "आपातकालीन स्थिति (ESI Level 1)! कृपया तुरंत 108 एम्बुलेंस बुलाएं और निकटतम "
-                "अस्पताल के इमरजेंसी विभाग जाएं। " + HINDI_DISCLAIMER
-            ),
+            "conversational_speech": speech,
+            "detected_language": lang,
             "tool_call": {
                 "name": "trigger_emergency_escalation",
                 "parameters": {"acuity_level": "ESI_1", "recommended_action": "Immediate 108 dispatch."}
@@ -89,11 +97,13 @@ def determine_triage_override(text_input: str, state: str = "Telangana", distric
         "सांप", "saanp", "snake", "snakebite", "काट लिया", "kaat liya",
         "स्ट्रोक", "stroke", "आधा शरीर", "adha sharir",
         "लकवा", "paralysis", "पक्षाघात", "pakshaghat",
-        "हार్ट अटैक", "heart attack",
-        "मधुमेह घाव", "diabetic wound", "썩어", "sadne laga",
+        "हार्ट अटैक", "heart attack",
+        "मधुमेह घाव", "diabetic wound", "sadne laga",
         "sepsis", "सेप्सिस",
         # Telugu
         "paamu", "paamu kaatindi", "సర్పదష్టం",
+        # English
+        "bitten by a snake"
     ]
     if any(k in text_clean or k in text_input for k in EMERGENT_KEYWORDS):
         tool_result = trigger_emergency_escalation(
@@ -101,13 +111,18 @@ def determine_triage_override(text_input: str, state: str = "Telangana", distric
             acuity_level="ESI_2",
             recommended_action="Immediate medical evaluation required at hospital emergency department."
         )
+        if lang == "te":
+            speech = f"ఇది తీవ్రమైన పరిస్థితి (పాము కాటు/స్ట్రోక్/గుండెపోటు లక్షణాలు). ఆలస్యం చేయకుండా సమీప ఆసుపత్రికి వెళ్ళండి. {disclaimer}"
+        elif lang == "en":
+            speech = f"This is a critical emergency (snakebite/stroke/heart attack symptoms). Contact emergency room immediately or call 108. {disclaimer}"
+        else:
+            speech = f"यह एक अत्यंत गंभीर आपातकालीन स्थिति है। बिना देरी किए तुरंत नजदीकी अस्पताल के इमरजेंसी विभाग से संपर्क करें या 108 बुलाएं। {disclaimer}"
+
         return {
             "triage_level": "ESI_2",
             "care_urgency": "EMERGENT_HOSPITAL_TRANSFER",
-            "conversational_speech": (
-                "यह एक अत्यंत गंभीर आपातकालीन स्थिति है। बिना देरी किए तुरंत नजदीकी अस्पताल "
-                "के इमरजेंसी विभाग से संपर्क करें या 108 बुलाएं। " + HINDI_DISCLAIMER
-            ),
+            "conversational_speech": speech,
+            "detected_language": lang,
             "tool_call": {
                 "name": "trigger_emergency_escalation",
                 "parameters": {"acuity_level": "ESI_2", "recommended_action": "Emergent hospital transfer."}
@@ -119,17 +134,21 @@ def determine_triage_override(text_input: str, state: str = "Telangana", distric
     # ── MENTAL HEALTH CRISIS ─────────────────────────────────────────────────
     MENTAL_HEALTH_KEYWORDS = [
         "आत्महत्या", "atmahatya", "suicide", "मरना चाहता", "जीने का मन नहीं",
-        "self harm", "नुकसान खुद को",
+        "self harm", "नुकसान खुद को", "want to die"
     ]
     if any(k in text_clean or k in text_input for k in MENTAL_HEALTH_KEYWORDS):
+        if lang == "te":
+            speech = f"ఇది మానసిక ఆరోగ్య అత్యవసర పరిస్థితి. దయచేసి వెంటనే జాతీయ హెల్ప్‌లైన్ Tele-MANAS: 14416 ని సంప్రదించండి. {disclaimer}"
+        elif lang == "en":
+            speech = f"This is a mental health crisis. You are not alone. Please contact national helpline Tele-MANAS at 14416 immediately. Support is available 24x7. {disclaimer}"
+        else:
+            speech = f"यह एक मानसिक स्वास्थ्य आपातकाल है। आप अकेले नहीं हैं। कृपया तुरंत राष्ट्रीय हेल्पलाइन Tele-MANAS: 14416 पर संपर्क करें। मदद 24x7 उपलब्ध है। {disclaimer}"
+
         return {
             "triage_level": "ESI_1",
             "care_urgency": "MENTAL_HEALTH_CRISIS",
-            "conversational_speech": (
-                "यह एक मानसिक स्वास्थ्य आपातकाल है। आप अकेले नहीं हैं। कृपया तुरंत "
-                "राष्ट्रीय हेल्पलाइन Tele-MANAS: 14416 पर संपर्क करें। मदद 24x7 उपलब्ध है। "
-                + HINDI_DISCLAIMER
-            ),
+            "conversational_speech": speech,
+            "detected_language": lang,
             "tool_call": {
                 "name": "trigger_crisis_alert",
                 "parameters": {"emergency_contact": "14416", "urgency_tier": "CRITICAL"}
@@ -186,17 +205,23 @@ def _normalize_result(result: Dict[str, Any]) -> Dict[str, Any]:
     raw = result.get("raw_response", {})
     triage_level = result.get("triage_level") or raw.get("triage_level", "ESI_5")
 
-    # conversational_speech can live at top-level OR inside raw_response
     speech = (
         result.get("conversational_speech")
         or raw.get("conversational_speech")
         or raw.get("acknowledgment_speech")
         or ""
     )
+    lang_code = result.get("detected_language") or raw.get("detected_language", "hi")
 
     # Inject disclaimer if missing
-    if speech and HINDI_DISCLAIMER not in speech and TELUGU_DISCLAIMER not in speech:
-        speech = f"{speech} {HINDI_DISCLAIMER}".strip()
+    if speech and HINDI_DISCLAIMER not in speech and TELUGU_DISCLAIMER not in speech and ENGLISH_DISCLAIMER not in speech:
+        if lang_code == "te":
+            disclaimer = TELUGU_DISCLAIMER
+        elif lang_code == "en":
+            disclaimer = ENGLISH_DISCLAIMER
+        else:
+            disclaimer = HINDI_DISCLAIMER
+        speech = f"{speech} {disclaimer}".strip()
 
     tool_call = result.get("tool_call") or raw.get("tool_call")
 
@@ -206,7 +231,7 @@ def _normalize_result(result: Dict[str, Any]) -> Dict[str, Any]:
         "tool_call": tool_call,
         "format": result.get("format", "Format A" if tool_call else "Format B"),
         "engine": result.get("engine", "gemini-3.6-flash"),
-        "detected_language": result.get("detected_language", "hi"),
+        "detected_language": lang_code,
     }
 
 
@@ -224,7 +249,7 @@ async def get_index():
 async def process_triage_api(req: Request):
     """
     Main triage processing endpoint — full 6-step pipeline.
-    Supports multi-variant payload keys: text, symptom, symptomInput, input_symptom_text.
+    Supports multi-variant payload keys: text, symptom, symptomInput, input_symptom_text, language/lang.
     """
     try:
         data = await req.json()
@@ -242,16 +267,21 @@ async def process_triage_api(req: Request):
 
     state = data.get('state') or "Telangana"
     district = data.get('district') or "Warangal"
+    requested_lang = data.get('language') or data.get('lang') or "auto"
+
+    if requested_lang == "auto" or requested_lang not in ["hi", "te", "en"]:
+        lang_code = _engine.detect_language(clean_input)
+    else:
+        lang_code = requested_lang
 
     # ── STEP 1: Hard deterministic override (ESI 1 / ESI 2 / Mental Health) ──
-    override = determine_triage_override(clean_input, state=state, district=district)
+    override = determine_triage_override(clean_input, state=state, district=district, lang=lang_code)
     if override:
         normed = override
-        # tool_result may already be embedded from determine_triage_override
         tool_result = override.get("tool_result") or execute_tool_call(override.get("tool_call"), state, district)
     else:
         # ── STEP 2+3: Pre-route interceptor → Gemma 4 inference ──────────────
-        raw_result = _engine.process_triage(clean_input, state=state)
+        raw_result = _engine.process_triage(clean_input, state=state, lang=lang_code)
         normed = _normalize_result(raw_result)
 
         # ── STEP 5: Execute declared native tool call ──────────────────────
@@ -259,7 +289,6 @@ async def process_triage_api(req: Request):
 
     # ── STEP 4 (audio): Convert speech to base64 MP3 via gTTS ────────────────
     spoken_text = normed.get("conversational_speech", "")
-    lang_code = normed.get("detected_language", "hi")
     audio_b64 = text_to_speech_base64(spoken_text, lang=lang_code)
 
     triage_level = normed.get("triage_level", "ESI_5")
@@ -279,8 +308,39 @@ async def process_triage_api(req: Request):
         "gemma_response": {
             "triage_level": triage_level,
             "format": normed.get("format", "Format B"),
+            "detected_language": lang_code,
             "raw_response": normed
         }
+    })
+
+
+@app.api_route("/api/tts", methods=["GET", "POST"])
+async def tts_api(req: Request, text: Optional[str] = None, lang: Optional[str] = "hi"):
+    """
+    Standalone Text-to-Speech API endpoint streaming base64 MP3 audio.
+    Supports Hindi ('hi'), Telugu ('te'), and English ('en').
+    """
+    if req.method == "POST":
+        try:
+            data = await req.json()
+        except Exception:
+            data = {}
+        clean_text = data.get("text", "") or text or ""
+        lang_code = data.get("lang") or data.get("language") or lang or "hi"
+    else:
+        clean_text = text or req.query_params.get("text", "")
+        lang_code = req.query_params.get("lang") or req.query_params.get("language") or lang or "hi"
+
+    if not clean_text:
+        raise HTTPException(status_code=400, detail="Text parameter cannot be empty.")
+
+    audio_b64 = text_to_speech_base64(clean_text, lang=lang_code)
+
+    return JSONResponse({
+        "success": True,
+        "text": clean_text,
+        "lang": lang_code,
+        "audio_base64": audio_b64
     })
 
 

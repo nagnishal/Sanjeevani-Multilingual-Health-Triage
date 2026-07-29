@@ -19,6 +19,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const symptomInput = getEl('symptom-input', 'user-text-input');
     const processBtn = getEl('process-btn', 'send-btn');
     const presetBtns = document.querySelectorAll('.preset-btn');
+    const languageSelect = getEl('language-select');
 
     // Pipeline inspector elements
     const asrOutput = getEl('asr-output');
@@ -41,19 +42,54 @@ document.addEventListener('DOMContentLoaded', () => {
     let recognition = null;
     let finalSpeechTranscript = "";
 
+    function getSelectedLanguage() {
+        return languageSelect ? languageSelect.value : 'auto';
+    }
+
+    function updateASRLanguage() {
+        if (!recognition) return;
+        const sel = getSelectedLanguage();
+        if (sel === 'te') {
+            recognition.lang = 'te-IN';
+        } else if (sel === 'en') {
+            recognition.lang = 'en-IN';
+        } else {
+            recognition.lang = 'hi-IN';
+        }
+    }
+
+    if (languageSelect) {
+        languageSelect.addEventListener('change', () => {
+            updateASRLanguage();
+            if (symptomInput) {
+                const val = languageSelect.value;
+                if (val === 'en') {
+                    symptomInput.placeholder = "Describe symptoms in English... (e.g. severe chest pain)";
+                } else if (val === 'te') {
+                    symptomInput.placeholder = "లక్షణాలను వివరించండి... (ఉదా: ఛాతీలో తీవ్రమైన నొప్పి)";
+                } else {
+                    symptomInput.placeholder = "Describe symptoms in Hindi, Telugu, or English... (e.g. छाती में तेज़ दर्द)";
+                }
+            }
+        });
+    }
+
     // Web Speech ASR initialization
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (SpeechRecognition) {
         recognition = new SpeechRecognition();
         recognition.continuous = false;
         recognition.interimResults = true; // Enables live real-time typing in input box as user speaks
-        recognition.lang = 'hi-IN'; // Multilingual ASR (Hindi / Telugu / English support)
+        updateASRLanguage();
 
         recognition.onstart = () => {
             isRecording = true;
             finalSpeechTranscript = "";
+            updateASRLanguage();
             if (micBtn) micBtn.classList.add('recording');
-            if (micLabel) micLabel.textContent = "Listening... Speak your symptoms in Hindi, Telugu, or English";
+            const selLang = getSelectedLanguage();
+            const langLabel = selLang === 'en' ? 'English' : (selLang === 'te' ? 'Telugu' : 'Hindi / Telugu / English');
+            if (micLabel) micLabel.textContent = `Listening... Speak symptoms in ${langLabel}`;
             if (symptomInput) {
                 symptomInput.value = "";
                 symptomInput.placeholder = "Listening live...";
@@ -121,6 +157,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 stopRecording();
             } else {
                 try {
+                    updateASRLanguage();
                     recognition.start();
                 } catch (e) {
                     console.log("Recognition start info:", e);
@@ -152,17 +189,24 @@ document.addEventListener('DOMContentLoaded', () => {
     presetBtns.forEach(btn => {
         btn.addEventListener('click', () => {
             const text = btn.getAttribute('data-text');
+            const lang = btn.getAttribute('data-lang') || 'auto';
             if (symptomInput) symptomInput.value = text;
-            processPipeline(text);
+            if (languageSelect && lang !== 'auto') {
+                languageSelect.value = lang;
+                updateASRLanguage();
+            }
+            processPipeline(text, lang);
         });
     });
 
-    async function processPipeline(inputText) {
+    async function processPipeline(inputText, langOverride) {
         // Reset emergency banner
         if (emergencyBanner) emergencyBanner.classList.add('hidden');
 
+        const selectedLang = langOverride || getSelectedLanguage();
+
         // Step 1: ASR Status
-        if (asrOutput) asrOutput.textContent = `[Symptom Input]: "${inputText}"`;
+        if (asrOutput) asrOutput.textContent = `[Symptom Input (${selectedLang})]: "${inputText}"`;
         if (asrStatus) {
             asrStatus.textContent = "Completed";
             asrStatus.style.color = "#059669";
@@ -198,7 +242,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const response = await fetch('/api/triage', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ text: inputText, state: "Telangana" })
+                body: JSON.stringify({ text: inputText, state: "Telangana", language: selectedLang })
             });
 
             const data = await response.json();
@@ -215,10 +259,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function renderTriageResults(data) {
         const gemmaRes = data.gemma_response || {};
+        const lang = gemmaRes.detected_language || data.detected_language || getSelectedLanguage();
+
+        const disclaimerText = lang === 'te'
+            ? "ఇది ప్రాథమిక పరీక్ష మాత్రమే, వైద్య సలహా కాదు."
+            : (lang === 'en' ? "This is initial triage, not medical advice." : "यह केवल प्रारंभिक जांच है, डॉक्टरी सलाह नहीं।");
 
         // 1. Gemma Triage Engine Step
         if (gemmaStatus) {
-            gemmaStatus.textContent = `Assigned (${data.triage_level || 'Evaluated'})`;
+            gemmaStatus.textContent = `Assigned (${data.triage_level || 'Evaluated'}) [${lang.toUpperCase()}]`;
             gemmaStatus.style.color = data.triage_level === 'GUARDRAIL_REFUSAL' ? "#2563EB" : "#059669";
         }
         if (gemmaOutput) gemmaOutput.textContent = JSON.stringify(gemmaRes.raw_response || gemmaRes, null, 2);
@@ -244,7 +293,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 if (ledgerUrgency) ledgerUrgency.textContent = "IMMEDIATE_108_DISPATCH";
                 if (ledgerFacility) ledgerFacility.textContent = `${tr.nearest_trauma_center} | Helpline: 108`;
-                if (healthDisclaimer) healthDisclaimer.textContent = "यह गंभीर आपातकालीन स्थिति है! 108 एम्बुलेंस तुरंत बुलाई गई है।";
+                if (healthDisclaimer) {
+                    healthDisclaimer.textContent = lang === 'en'
+                        ? "Emergency situation! 108 Ambulance dispatched immediately."
+                        : (lang === 'te' ? "ఇది అత్యవసర పరిస్థితి! 108 అంబులెన్స్ వెంటనే పిలవబడింది." : "यह गंभीर आपातकालीन स्थिति है! 108 एम्बुलेंस तुरंत बुलाई गई है।");
+                }
             } else if (tr.function_called === "find_nearby_phc") {
                 const phc = tr.nearest_phc || {};
                 if (ledgerEsiLevel) {
@@ -253,7 +306,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 if (ledgerUrgency) ledgerUrgency.textContent = tr.urgency_timeframe || "WITHIN_24_HOURS";
                 if (ledgerFacility) ledgerFacility.textContent = `${phc.name || 'Primary Health Center'} (${phc.distance_km || 5} km) - ${phc.medical_officer || 'Doctor On Duty'}`;
-                if (healthDisclaimer) healthDisclaimer.textContent = "यह केवल प्रारंभिक जांच है, डॉक्टरी सलाह नहीं।";
+                if (healthDisclaimer) healthDisclaimer.textContent = disclaimerText;
             }
         } else {
             // Format B Direct Response or Guardrail Refusal
@@ -270,7 +323,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 if (ledgerUrgency) ledgerUrgency.textContent = "NON_MEDICAL_QUERY";
                 if (ledgerFacility) ledgerFacility.textContent = "Domain Guardrail Active: Primary Health Triage Only";
-                if (healthDisclaimer) healthDisclaimer.textContent = "मैं केवल प्राथमिक स्वास्थ्य जांच के लिए डिज़ाइन किया गया हूँ।";
+                if (healthDisclaimer) {
+                    healthDisclaimer.textContent = lang === 'en'
+                        ? "Designed for primary health triage only."
+                        : (lang === 'te' ? "నేను ప్రాథమిక ఆరోగ్య వర్గీకరణ కోసం మాత్రమే డిజైన్ చేయబడ్డాను." : "मैं केवल प्राथमिक स्वास्थ्य जांच के लिए डिज़ाइन किया गया हूँ।");
+                }
             } else {
                 if (toolStatus) {
                     toolStatus.textContent = "N/A (Format B Guidance)";
@@ -284,7 +341,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 if (ledgerUrgency) ledgerUrgency.textContent = "HOME_CARE_MONITORING";
                 if (ledgerFacility) ledgerFacility.textContent = "No immediate hospital visit required. Monitor symptoms at home.";
-                if (healthDisclaimer) healthDisclaimer.textContent = "यह केवल प्रारंभिक जांच है, डॉक्टरी सलाह नहीं।";
+                if (healthDisclaimer) healthDisclaimer.textContent = disclaimerText;
             }
         }
 
@@ -294,8 +351,6 @@ document.addEventListener('DOMContentLoaded', () => {
             ttsStatus.textContent = "Ready";
             ttsStatus.style.color = "#059669";
         }
-
-        const lang = data.gemma_response?.detected_language || 'hi';
 
         if (data.audio_base64 && data.audio_base64.length > 100) {
             if (ttsPlayer) {
@@ -319,7 +374,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!text || !('speechSynthesis' in window)) return;
         window.speechSynthesis.cancel();
         const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = lang === 'te' ? 'te-IN' : 'hi-IN';
+        utterance.lang = lang === 'te' ? 'te-IN' : (lang === 'en' ? 'en-US' : 'hi-IN');
         window.speechSynthesis.speak(utterance);
     }
 });

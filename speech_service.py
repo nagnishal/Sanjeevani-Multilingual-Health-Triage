@@ -26,7 +26,12 @@ def text_to_speech_base64(text: str, lang: str = "hi") -> str:
         return ""
 
     # Map language codes for gTTS
-    gtts_lang = "te" if lang in ["te", "telugu"] else "hi"
+    if lang in ["te", "telugu"]:
+        gtts_lang = "te"
+    elif lang in ["en", "english"]:
+        gtts_lang = "en"
+    else:
+        gtts_lang = "hi"
 
     try:
         tts = gTTS(text=text, lang=gtts_lang, slow=False)
